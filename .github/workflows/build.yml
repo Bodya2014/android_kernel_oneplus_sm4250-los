@@ -37,9 +37,11 @@ jobs:
           export ARCH=arm64
           export SUBARCH=arm64
           export PATH="$HOME/toolchains/clang/bin:$HOME/toolchains/gcc64/bin:$HOME/toolchains/gcc32/bin:$PATH"
-          BILLIE_CFG=$(find arch/arm64/configs -name "*billie2*" | sed 's|arch/arm64/configs/||' | head -n 1)
-          echo "Found device config: $BILLIE_CFG"
-          make O=out ARCH=arm64 vendor/bengal-perf_defconfig $BILLIE_CFG
+          echo "Available configs:"
+          find arch/arm64/configs -maxdepth 3
+          FRAGMENTS=$(find arch/arm64/configs -name "*billie*" -o -name "*oneplus*" | sed 's|arch/arm64/configs/||' | tr '\n' ' ')
+          echo "Using fragments: $FRAGMENTS"
+          make O=out ARCH=arm64 vendor/bengal-perf_defconfig $FRAGMENTS
           scripts/config --file out/.config -e KSU
           make O=out ARCH=arm64 olddefconfig
           make -j$(nproc --all) O=out ARCH=arm64 CC=clang CLANG_TRIPLE=aarch64-linux-gnu- CROSS_COMPILE=aarch64-linux-android- CROSS_COMPILE_ARM32=arm-linux-androideabi- Image.gz-dtb
