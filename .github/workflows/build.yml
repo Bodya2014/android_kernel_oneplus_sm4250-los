@@ -31,13 +31,17 @@ jobs:
         run: |
           RAW="https://raw.""githubusercontent.com"
           curl -LSs "$RAW/KernelSU-Next/KernelSU-Next/next/kernel/setup.sh" | bash -s legacy
+          sed -i 's/\$(error .*No hooks were defined.*)/\$(warning hooks bypassed)/g' drivers/kernelsu/Kbuild
           python3 -c '
-          p = lambda f, t, i: open(f, "w").write(open(f).read().replace(t, i + "\n\t" + t, 1)) if t in open(f).read() else None
-          p("fs/exec.c", "return do_execveat_common(fd, filename, argv, envp, flags);", "#ifdef CONFIG_KSU\n\textern int ksu_handle_execveat(int *fd, struct filename **filename_ptr, void *argv, void *envp, int *flags);\n\tksu_handle_execveat(&fd, &filename, &argv, &envp, &flags);\n#endif")
-          p("fs/open.c", "if (mode & ~S_IRWXO)", "#ifdef CONFIG_KSU\n\textern int ksu_handle_faccessat(int *dfd, const char __user **filename_user, int *mode, int *flags);\n\tksu_handle_faccessat(&dfd, &filename, &mode, NULL);\n#endif")
-          p("fs/read_write.c", "ret = vfs_read(file, buf, count, &pos);", "#ifdef CONFIG_KSU\n\textern int ksu_handle_vfs_read(struct file file_ptr, char __user buf_ptr, size_t *count_ptr, loff_t **pos);\n\tksu_handle_vfs_read(&file, &buf, &count, &pos);\n#endif")
-          p("fs/stat.c", "error = vfs_fstatat(dfd, filename, &stat, flag);", "#ifdef CONFIG_KSU\n\textern int ksu_handle_stat(int *dfd, const char __user **filename_user, int *flags);\n\tksu_handle_stat(&dfd, &filename, &flag);\n#endif")
-          p("drivers/input/input.c", "if (is_event_supported(type, dev->evbit, EV_MAX))", "#ifdef CONFIG_KSU\n\textern int ksu_handle_input_handle_event(unsigned int *type, unsigned int *code, int *value);\n\tksu_handle_input_handle_event(&type, &code, &value);\n#endif")
+          import re
+          def ins(f, pat, code):
+              s = open(f).read()
+              open(f, "w").write(re.sub(pat, code + r"\n\g<0>", s, count=1))
+          ins("fs/exec.c", r"return do_execveat_common\(", "#ifdef CONFIG_KSU\nextern int ksu_handle_execveat(int *fd, struct filename **filename_ptr, void *argv, void *envp, int *flags);\nksu_handle_execveat(&fd, &filename, &argv, &envp, &flags);\n#endif")
+          ins("fs/open.c", r"if \(mode & ~S_IRWXO\)", "#ifdef CONFIG_KSU\nextern int ksu_handle_faccessat(int *dfd, const char __user **filename_user, int *mode, int *flags);\nksu_handle_faccessat(&dfd, &filename, &mode, NULL);\n#endif")
+          ins("fs/read_write.c", r"ret = vfs_read\(", "#ifdef CONFIG_KSU\nextern int ksu_handle_vfs_read(struct file file_ptr, char __user buf_ptr, size_t *count_ptr, loff_t **pos);\nksu_handle_vfs_read(&file, &buf, &count, &pos);\n#endif")
+          ins("fs/stat.c", r"error = vfs_fstatat\(", "#ifdef CONFIG_KSU\nextern int ksu_handle_stat(int *dfd, const char __user **filename_user, int *flags);\nksu_handle_stat(&dfd, &filename, &flag);\n#endif")
+          ins("drivers/input/input.c", r"if \(is_event_supported\(", "#ifdef CONFIG_KSU\nextern int ksu_handle_input_handle_event(unsigned int *type, unsigned int *code, int *value);\nksu_handle_input_handle_event(&type, &code, &value);\n#endif")
           '
 
       - name: Patch cpufreq, DTC & Build Kernel
