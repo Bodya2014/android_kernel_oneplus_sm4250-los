@@ -41,6 +41,11 @@ jobs:
           code = code.replace("qos->max_cpufreq);", "qos->max_cpufreq); */")
           with open("drivers/cpufreq/cpufreq.c", "w") as f:
               f.write(code)
+          with open("drivers/usb/gadget/function/f_mtp.c", "r") as f:
+              mtp = f.read()
+          mtp = "#define MAX_CPUFREQ 2000000\n#define MIN_CPUFREQ 300000\n" + mtp
+          with open("drivers/usb/gadget/function/f_mtp.c", "w") as f:
+              f.write(mtp)
           '
           sed -i 's/DTC_FLAGS +=/DTC_FLAGS += -f/g' scripts/Makefile.lib || true
           sed -i 's/$(DTC) -O dtb/$(DTC) -f -O dtb/g' scripts/Makefile.lib scripts/Makefile.dtbo || true
