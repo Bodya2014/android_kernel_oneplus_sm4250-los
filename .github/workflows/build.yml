@@ -48,7 +48,7 @@ jobs:
           #define PM_QOS_C0_CPUFREQ_MIN 0
           #define PM_QOS_C1_CPUFREQ_MIN 0
           #define PM_QOS_DEVFREQ_MIN 0
-          static inline void msm_cpuidle_set_sleep_disable(bool disable) {}
+          static inline void msm_cpuidle_set_sleep_disable(int disable) {}
           """
           mtp = header + mtp
           with open("drivers/usb/gadget/function/f_mtp.c", "w") as f:
@@ -84,3 +84,4 @@ jobs:
         with:
           name: KernelSU-Next-NordN100
           path: KernelSU-Next-NordN100.zip
+          
