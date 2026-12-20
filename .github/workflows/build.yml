@@ -39,7 +39,7 @@ jobs:
               open(f, "w").write(re.sub(pat, code + r"\n\g<0>", s, count=1))
           ins("fs/exec.c", r"return do_execveat_common\(", "#ifdef CONFIG_KSU\nextern int ksu_handle_execveat(int *fd, struct filename **filename_ptr, void *argv, void *envp, int *flags);\nksu_handle_execveat(&fd, &filename, &argv, &envp, &flags);\n#endif")
           ins("fs/open.c", r"if \(mode & ~S_IRWXO\)", "#ifdef CONFIG_KSU\nextern int ksu_handle_faccessat(int *dfd, const char __user **filename_user, int *mode, int *flags);\nksu_handle_faccessat(&dfd, &filename, &mode, NULL);\n#endif")
-          ins("fs/read_write.c", r"if \(!\(file->f_mode & FMODE_READ\)\)", "#ifdef CONFIG_KSU\nextern int ksu_handle_vfs_read(struct file file_ptr, char __user buf_ptr, size_t *count_ptr, loff_t **pos);\nksu_handle_vfs_read(&file, &buf, &count, &pos);\n#endif")
+          ins("fs/read_write.c", r"if \(!\(file->f_mode & FMODE_READ\)\)", "#ifdef CONFIG_KSU\nextern int ksu_handle_vfs_read(struct file **file_ptr, char __user **buf_ptr, size_t *count_ptr, loff_t **pos);\nksu_handle_vfs_read(&file, &buf, &count, &pos);\n#endif")
           ins("fs/stat.c", r"error = vfs_fstatat\(", "#ifdef CONFIG_KSU\nextern int ksu_handle_stat(int *dfd, const char __user **filename_user, int *flags);\nksu_handle_stat(&dfd, &filename, &flag);\n#endif")
           ins("drivers/input/input.c", r"if \(disposition != INPUT_IGNORE_EVENT", "#ifdef CONFIG_KSU\nextern int ksu_handle_input_handle_event(unsigned int *type, unsigned int *code, int *value);\nksu_handle_input_handle_event(&type, &code, &value);\n#endif")
           
