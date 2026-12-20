@@ -32,20 +32,20 @@ jobs:
           RAW="https://raw.""githubusercontent.com"
           curl -LSs "$RAW/KernelSU-Next/KernelSU-Next/next/kernel/setup.sh" | bash -s next
 
-      - name: Fix OnePlus cpufreq config & Build Kernel
+      - name: Patch cpufreq & Build Kernel
         run: |
+          python3 -c '
+          with open("drivers/cpufreq/cpufreq.c", "r") as f:
+              code = f.read()
+          code = code.replace("qos = policy->cpu >= cluster1_first_cpu ?", "/* qos = policy->cpu >= cluster1_first_cpu ?")
+          code = code.replace("qos->max_cpufreq);", "qos->max_cpufreq); */")
+          with open("drivers/cpufreq/cpufreq.c", "w") as f:
+              f.write(code)
+          '
           export ARCH=arm64
           export SUBARCH=arm64
           export PATH="$HOME/toolchains/clang/bin:$HOME/toolchains/gcc64/bin:$HOME/toolchains/gcc32/bin:$PATH"
-          OP_CFG=$(find arch/arm64/configs -type f \( -iname "*billie*" -o -iname "*oneplus*" -o -iname "*bengal*oneplus*" \) | sed 's|arch/arm64/configs/||' | tr '\n' ' ')
-          echo "Found OnePlus configs: $OP_CFG"
-          make O=out ARCH=arm64 vendor/bengal-perf_defconfig $OP_CFG
-          grep -rn "cluster1_first_cpu" drivers/cpufreq/ -B 15 -A 5 || true
-          OPT=$(grep -rn "cluster1_first_cpu" drivers/cpufreq/ -B 20 | grep -o "CONFIG_[A-Z0-9_]*" | head -n 1)
-          echo "Detected cpufreq flag: $OPT"
-          if [ -n "$OPT" ]; then
-            scripts/config --file out/.config -e "${OPT#CONFIG_}"
-          fi
+          make O=out ARCH=arm64 vendor/bengal-perf_defconfig
           scripts/config --file out/.config -e KSU
           make O=out ARCH=arm64 olddefconfig
           make -j$(nproc --all) O=out ARCH=arm64 CC=clang CLANG_TRIPLE=aarch64-linux-gnu- CROSS_COMPILE=aarch64-linux-android- CROSS_COMPILE_ARM32=arm-linux-androideabi- Image.gz-dtb
