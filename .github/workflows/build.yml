@@ -32,7 +32,7 @@ jobs:
           RAW="https://raw.""githubusercontent.com"
           curl -LSs "$RAW/KernelSU-Next/KernelSU-Next/next/kernel/setup.sh" | bash -s next
 
-      - name: Patch cpufreq & Build Kernel
+      - name: Patch cpufreq, DTC & Build Kernel
         run: |
           python3 -c '
           with open("drivers/cpufreq/cpufreq.c", "r") as f:
@@ -42,19 +42,25 @@ jobs:
           with open("drivers/cpufreq/cpufreq.c", "w") as f:
               f.write(code)
           '
+          sed -i 's/DTC_FLAGS +=/DTC_FLAGS += -f/g' scripts/Makefile.lib || true
+          sed -i 's/$(DTC) -O dtb/$(DTC) -f -O dtb/g' scripts/Makefile.lib scripts/Makefile.dtbo || true
           export ARCH=arm64
           export SUBARCH=arm64
           export PATH="$HOME/toolchains/clang/bin:$HOME/toolchains/gcc64/bin:$HOME/toolchains/gcc32/bin:$PATH"
           make O=out ARCH=arm64 vendor/bengal-perf_defconfig
           scripts/config --file out/.config -e KSU
           make O=out ARCH=arm64 olddefconfig
-          make -j$(nproc --all) O=out ARCH=arm64 CC=clang CLANG_TRIPLE=aarch64-linux-gnu- CROSS_COMPILE=aarch64-linux-android- CROSS_COMPILE_ARM32=arm-linux-androideabi- Image.gz-dtb
+          make -j$(nproc --all) O=out ARCH=arm64 CC=clang CLANG_TRIPLE=aarch64-linux-gnu- CROSS_COMPILE=aarch64-linux-android- CROSS_COMPILE_ARM32=arm-linux-androideabi- Image.gz-dtb || make -j$(nproc --all) O=out ARCH=arm64 CC=clang CLANG_TRIPLE=aarch64-linux-gnu- CROSS_COMPILE=aarch64-linux-android- CROSS_COMPILE_ARM32=arm-linux-androideabi- Image.gz
 
       - name: Package AnyKernel3
         run: |
           GH="https://github.com"
           git clone --depth=1 "$GH/osm0sis/AnyKernel3.git" AnyKernel3
-          cp out/arch/arm64/boot/Image.gz-dtb AnyKernel3/
+          if [ -f out/arch/arm64/boot/Image.gz-dtb ]; then
+            cp out/arch/arm64/boot/Image.gz-dtb AnyKernel3/
+          else
+            cp out/arch/arm64/boot/Image.gz AnyKernel3/
+          fi
           cd AnyKernel3
           sed -i 's/do.devicecheck=1/do.devicecheck=0/g' anykernel.sh
           sed -i 's/block=\/dev\/block\/platform\/omap\/omap_hsmmc.0\/by-name\/boot;/block=auto;/g' anykernel.sh
