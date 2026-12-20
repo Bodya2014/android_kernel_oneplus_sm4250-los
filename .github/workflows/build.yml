@@ -43,7 +43,14 @@ jobs:
               f.write(code)
           with open("drivers/usb/gadget/function/f_mtp.c", "r") as f:
               mtp = f.read()
-          mtp = "#define MAX_CPUFREQ 2000000\n#define MIN_CPUFREQ 300000\n" + mtp
+          header = """#define MAX_CPUFREQ 2000000
+          #define MIN_CPUFREQ 300000
+          #define PM_QOS_C0_CPUFREQ_MIN 0
+          #define PM_QOS_C1_CPUFREQ_MIN 0
+          #define PM_QOS_DEVFREQ_MIN 0
+          static inline void msm_cpuidle_set_sleep_disable(bool disable) {}
+          """
+          mtp = header + mtp
           with open("drivers/usb/gadget/function/f_mtp.c", "w") as f:
               f.write(mtp)
           '
