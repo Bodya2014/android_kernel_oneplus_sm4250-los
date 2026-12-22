@@ -29,7 +29,7 @@ jobs:
       - name: Integrate KernelSU-Next
         run: |
          RAW="https://raw.githubusercontent."
-          curl -LSs "${RAW}com/rifsxd/KernelSU-Next/next/kernel/setup.sh" | bash -s legacy 
+          curl -LSs "${RAW}com/rifsxd/KernelSU-Next/main/kernel/setup.sh" | bash -s legacy 
           
           sed -i 's/\$(error "No hooks were defined.")/\$(warning hooks bypassed)/g' drivers/kernelsu/Kbuild
           python3 -c '
