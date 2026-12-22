@@ -58,7 +58,7 @@ jobs:
           scripts/config --file out/.config -e KSU_MANUAL_HOOK
           make O=out ARCH=arm64 olddefconfig
           make -j$(nproc --all) O=out ARCH=arm64 CC=clang CLANG_TRIPLE=aarch64-linux-gnu- CROSS_COMPILE=aarch64-linux-android- CROSS_COMPILE_ARM32=arm-linux-androideabi-
-          - name: Package AnyKernel3
+      - name: Package AnyKernel3
         run: |
           GH="https://github."
           git clone --depth=1 "${GH}com/osm0sis/AnyKernel3.git" AnyKernel3
