@@ -33,7 +33,7 @@ jobs:
           sed -i '/No hooks were defined/s/^/#/' drivers/kernelsu/Kbuild
           python3 -c 'import re; s=open("fs/exec.c").read(); open("fs/exec.c","w").write(re.sub(r"return do_execveat_common\(","#ifdef CONFIG_KSU\n\tint ksu_fd=AT_FDCWD,ksu_flags=0;\nextern int ksu_handle_execveat(int*,struct filename**,void*,void*,int*);\n\tksu_handle_execveat(&ksu_fd,&filename,&argv,&envp,&ksu_flags);\n#endif\nreturn do_execveat_common(",s,1))'
           python3 -c 'import re; s=open("fs/open.c").read(); open("fs/open.c","w").write(re.sub(r"if \(mode & ~S_IRWXU\)","#ifdef CONFIG_KSU\nextern int ksu_handle_faccessat(int*,const char __user**,int*,int*);\n\tksu_handle_faccessat(&dfd,&filename,&mode,NULL);\n#endif\nif (mode & ~S_IRWXU)",s,1))'
-          python3 -c 'import re; s=open("fs/read_write.c").read(); open("fs/read_write.c","w").write(re.sub(r"if \(\!\(file->f_mode & FMODE_READ\)\)","#ifdef CONFIG_KSU\nextern int ksu_handle_vfs_read(struct file,char __user,size_t*,loff_t**);\n\tksu_handle_vfs_read(&file,&buf,&count,&pos);\n#endif\nif (!(file->f_mode & FMODE_READ))",s,1))'
+          python3 -c 'import re; s=open("fs/read_write.c").read(); open("fs/read_write.c","w").write(re.sub(r"if \(\!\(file->f_mode & FMODE_READ\)\)","#ifdef CONFIG_KSU\nextern int ksu_handle_vfs_read(struct file*,char __user,size_t*,loff_t);\n\tksu_handle_vfs_read(file,&buf,&count,&pos);\n#endif\nif (!(file->f_mode & FMODE_READ))",s,1))'
           python3 -c 'import re; s=open("fs/stat.c").read(); open("fs/stat.c","w").write(re.sub(r"error = vfs_fstatat\(","#ifdef CONFIG_KSU\nextern int ksu_handle_stat(int*,const char __user**,int*);\n\tksu_handle_stat(&dfd,&filename,&flag);\n#endif\nerror = vfs_fstatat(",s,1))'
           python3 -c 'import re; s=open("drivers/input/input.c").read(); open("drivers/input/input.c","w").write(re.sub(r"if \(disposition != INPUT_IGNORE_EVENT","#ifdef CONFIG_KSU\nextern int ksu_handle_input_handle_event(unsigned int*,unsigned int*,int*);\n\tksu_handle_input_handle_event(&type,&code,&value);\n#endif\nif (disposition != INPUT_IGNORE_EVENT",s,1))'
 
@@ -46,6 +46,7 @@ jobs:
           sed -i 's/HOSTCFLAGS   =/HOSTCFLAGS   = -fcommon -Wno-error/g' Makefile || true
           sed -i 's/DTC_FLAGS +=/DTC_FLAGS += -f/g' scripts/Makefile.lib || true
           sed -i 's/\$(DTC) -O dtb/\$(DTC) -f -O dtb/g' scripts/Makefile.lib scripts/Makefile.dtbo || true
+          python3 -c 's=open("drivers/cpufreq/cpufreq.c").read(); open("drivers/cpufreq/cpufreq.c","w").write(s.replace("qos = policy->cpu >= cluster1_first_cpu ?","//").replace("&c1_qos_request_value : &c0_qos_request_value;","//"))'
           export ARCH=arm64
           export SUBARCH=arm64
           export PATH="$HOME/toolchains/clang/bin:$HOME/toolchains/gcc64/bin:$HOME/toolchains/gcc32/bin:$PATH"
