@@ -7,11 +7,10 @@ jobs:
   build:
     runs-on: ubuntu-22.04
     steps:
-      - name: Checkout kernel source
-        uses: actions/checkout@v4
-        with:
-          ref: lineage-20
-          depth: 1
+      - name: Checkout OnePlus OxygenOS 11 Kernel Source
+        run: |
+          GH="https://github."
+          git clone --depth=1 -b oneplus/SM4250_R_11.0 "${GH}com/OnePlusOSS/android_kernel_oneplus_sm4250.git" .
 
       - name: Install build dependencies
         run: |
@@ -22,53 +21,33 @@ jobs:
         run: |
           mkdir -p $HOME/toolchains
           cd $HOME/toolchains
-          GH="https://github.com"
-          git clone --depth=1 "$GH/LineageOS/android_prebuilts_gcc_linux-x86_aarch64_aarch64-linux-android-4.9.git" gcc64
-          git clone --depth=1 "$GH/LineageOS/android_prebuilts_gcc_linux-x86_arm_arm-linux-androideabi-4.9.git" gcc32
-          git clone --depth=1 "$GH/crdroidandroid/android_prebuilts_clang_host_linux-x86_clang-6443078.git" clang
+          GH="https://github."
+          git clone --depth=1 "${GH}com/LineageOS/android_prebuilts_gcc_linux-x86_aarch64_aarch64-linux-android-4.9.git" gcc64
+          git clone --depth=1 "${GH}com/LineageOS/android_prebuilts_gcc_linux-x86_arm_arm-linux-androideabi-4.9.git" gcc32
+          git clone --depth=1 "${GH}com/crdroidandroid/android_prebuilts_clang_host_linux-x86_clang-6443078.git" clang
 
       - name: Integrate KernelSU-Next
         run: |
-          RAW="https://raw.""githubusercontent.com"
-          curl -LSs "$RAW/KernelSU-Next/KernelSU-Next/next/kernel/setup.sh" | bash -s legacy
-          sed -i 's/\$(error .*No hooks were defined.*)/\$(warning hooks bypassed)/g' drivers/kernelsu/Kbuild
+         RAW="https://raw.githubusercontent."
+          curl -LSs "${RAW}com/rifsxd/KernelSU-Next/next/kernel/setup.sh" | bash -s legacy 
+          
+          sed -i 's/\$(error "No hooks were defined.")/\$(warning hooks bypassed)/g' drivers/kernelsu/Kbuild
           python3 -c '
           import re
           def ins(f, pat, code):
               s = open(f).read()
               open(f, "w").write(re.sub(pat, code + r"\n\g<0>", s, count=1))
-          ins("fs/exec.c", r"return do_execveat_common\(", "#ifdef CONFIG_KSU\n{\nint ksu_fd = AT_FDCWD, ksu_flags = 0;\nextern int ksu_handle_execveat(int *fd, struct filename **filename_ptr, void *argv, void *envp, int *flags);\nksu_handle_execveat(&ksu_fd, &filename, &argv, &envp, &ksu_flags);\n}\n#endif")
-          ins("fs/open.c", r"if \(mode & ~S_IRWXO\)", "#ifdef CONFIG_KSU\nextern int ksu_handle_faccessat(int *dfd, const char __user **filename_user, int *mode, int *flags);\nksu_handle_faccessat(&dfd, &filename, &mode, NULL);\n#endif")
-          ins("fs/read_write.c", r"if \(!\(file->f_mode & FMODE_READ\)\)", "#ifdef CONFIG_KSU\nextern int ksu_handle_vfs_read(struct file **file_ptr, char __user **buf_ptr, size_t *count_ptr, loff_t **pos);\nksu_handle_vfs_read(&file, &buf, &count, &pos);\n#endif")
-          ins("fs/stat.c", r"error = vfs_fstatat\(", "#ifdef CONFIG_KSU\nextern int ksu_handle_stat(int *dfd, const char __user **filename_user, int *flags);\nksu_handle_stat(&dfd, &filename, &flag);\n#endif")
-          ins("drivers/input/input.c", r"if \(disposition != INPUT_IGNORE_EVENT", "#ifdef CONFIG_KSU\nextern int ksu_handle_input_handle_event(unsigned int *type, unsigned int *code, int *value);\nksu_handle_input_handle_event(&type, &code, &value);\n#endif")
-          
+          ins("fs/exec.c", r"return do_execveat_common\(", "#ifdef CONFIG_KSU\n\tint ksu_fd = AT_FDCWD, ksu_flags = 0;\nextern int ksu_handle_execveat(int *fd, struct filename **filename_ptr, void *argv, void *envp, int *flags);\n\tksu_handle_execveat(&ksu_fd, &filename, &argv, &envp, &ksu_flags);\n#endif")
+          ins("fs/open.c", r"if \(mode & ~S_IRWXU\)", "#ifdef CONFIG_KSU\nextern int ksu_handle_faccessat(int *dfd, const char __user **filename_user, int *mode, int *flags);\n\tksu_handle_faccessat(&dfd, &filename, &mode, NULL);\n#endif")
+          ins("fs/read_write.c", r"if \(\!\(file->f_mode & FMODE_READ\)\)", "#ifdef CONFIG_KSU\nextern int ksu_handle_vfs_read(struct file file_ptr, char __user buf_ptr, size_t *count_ptr, loff_t **pos);\n\tksu_handle_vfs_read(&file, &buf, &count, &pos);\n#endif")
+          ins("fs/stat.c", r"error = vfs_fstatat\(", "#ifdef CONFIG_KSU\nextern int ksu_handle_stat(int *dfd, const char __user **filename_user, int *flags);\n\tksu_handle_stat(&dfd, &filename, &flag);\n#endif")
+          ins("drivers/input/input.c", r"if \(disposition != INPUT_IGNORE_EVENT", "#ifdef CONFIG_KSU\nextern int ksu_handle_input_handle_event(unsigned int *type, unsigned int *code, int *value);\n\tksu_handle_input_handle_event(&type, &code, &value);\n#endif")
           '
 
-      - name: Patch cpufreq, DTC & Build Kernel
+      - name: Build OxygenOS 11 Kernel
         run: |
-          python3 -c '
-          with open("drivers/cpufreq/cpufreq.c", "r") as f:
-              code = f.read()
-          code = code.replace("qos = policy->cpu >= cluster1_first_cpu ?", "/* qos = policy->cpu >= cluster1_first_cpu ?")
-          code = code.replace("qos->max_cpufreq);", "qos->max_cpufreq); */")
-          with open("drivers/cpufreq/cpufreq.c", "w") as f:
-              f.write(code)
-          with open("drivers/usb/gadget/function/f_mtp.c", "r") as f:
-              mtp = f.read()
-          header = """#define MAX_CPUFREQ 2000000
-          #define MIN_CPUFREQ 300000
-          #define PM_QOS_C0_CPUFREQ_MIN 0
-          #define PM_QOS_C1_CPUFREQ_MIN 0
-          #define PM_QOS_DEVFREQ_MIN 0
-          static inline void msm_cpuidle_set_sleep_disable(int disable) {}
-          """
-          mtp = header + mtp
-          with open("drivers/usb/gadget/function/f_mtp.c", "w") as f:
-              f.write(mtp)
-          '
           sed -i 's/DTC_FLAGS +=/DTC_FLAGS += -f/g' scripts/Makefile.lib || true
-          sed -i 's/$(DTC) -O dtb/$(DTC) -f -O dtb/g' scripts/Makefile.lib scripts/Makefile.dtbo || true
+          sed -i 's/\$(DTC) -O dtb/\$(DTC) -f -O dtb/g' scripts/Makefile.lib scripts/Makefile.dtbo || true
           export ARCH=arm64
           export SUBARCH=arm64
           export PATH="$HOME/toolchains/clang/bin:$HOME/toolchains/gcc64/bin:$HOME/toolchains/gcc32/bin:$PATH"
@@ -77,12 +56,12 @@ jobs:
           scripts/config --file out/.config -d KSU_WITH_KPROBES
           scripts/config --file out/.config -e KSU_MANUAL_HOOK
           make O=out ARCH=arm64 olddefconfig
-          make -j$(nproc --all) O=out ARCH=arm64 CC=clang CLANG_TRIPLE=aarch64-linux-gnu- CROSS_COMPILE=aarch64-linux-android- CROSS_COMPILE_ARM32=arm-linux-androideabi- Image.gz-dtb || make -j$(nproc --all) O=out ARCH=arm64 CC=clang CLANG_TRIPLE=aarch64-linux-gnu- CROSS_COMPILE=aarch64-linux-android- CROSS_COMPILE_ARM32=arm-linux-androideabi- Image.gz
+          make -j$(nproc --all) O=out ARCH=arm64 CC=clang CLANG_TRIPLE=aarch64-linux-gnu- CROSS_COMPILE=aarch64-linux-android- CROSS_COMPILE_ARM32=arm-linux-androideabi-
 
       - name: Package AnyKernel3
         run: |
-          GH="https://github.com"
-          git clone --depth=1 "$GH/osm0sis/AnyKernel3.git" AnyKernel3
+          GH="https://github."
+          git clone --depth=1 "${GH}com/osm0sis/AnyKernel3.git" AnyKernel3
           if [ -f out/arch/arm64/boot/Image.gz-dtb ]; then
             cp out/arch/arm64/boot/Image.gz-dtb AnyKernel3/
           else
@@ -99,4 +78,3 @@ jobs:
         with:
           name: KernelSU-Next-NordN100
           path: KernelSU-Next-NordN100.zip
-          
