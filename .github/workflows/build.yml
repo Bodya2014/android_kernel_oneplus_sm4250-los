@@ -42,7 +42,7 @@ jobs:
           sudo ln -sf /usr/bin/python2 /usr/bin/python
           sed -i 's/default n if/default n\n\tdepends on/g' drivers/kernelsu/Kconfig || true
           sed -i '/imply /d' drivers/kernelsu/Kconfig || true
-          sed -i 's/-Werror//g' Makefile scripts/Makefile* || true
+          sed -i 's/\-Werror\b//g' Makefile scripts/Makefile* || true
           sed -i 's/HOSTCFLAGS   =/HOSTCFLAGS   = -fcommon -Wno-error/g' Makefile || true
           sed -i 's/DTC_FLAGS +=/DTC_FLAGS += -f/g' scripts/Makefile.lib || true
           sed -i 's/\$(DTC) -O dtb/\$(DTC) -f -O dtb/g' scripts/Makefile.lib scripts/Makefile.dtbo || true
